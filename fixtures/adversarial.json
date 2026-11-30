@@ -339,6 +339,72 @@
       "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&memo=VGhpcyBpcyBhIHNpbXBsZSBtZW1vLg",
       "repeat": 60,
       "reasons": ["duplicate", "velocity_breaker"], "expect": "reject"
+    },
+    {
+      "id": "zip321-uppercase-amount-smuggle",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&Amount=50",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-allcaps-amount-smuggle",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&AMOUNT=50",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-uppercase-address-smuggle",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&Address=utest1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgzak0wt",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-uppercase-req-param",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&REQ-foo=1",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-mixedcase-memo-smuggle",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&Memo=aGk",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-unknown-param-bad-percent",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&foo=%zz",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-unknown-param-invalid-utf8",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&foo=%ff",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-unknown-param-truncated-percent",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&foo=%4",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-raw-equals-in-message",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&message=amount=50",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-raw-question-in-value",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01?amount=50",
+      "reasons": ["malformed_uri"], "expect": "reject"
+    },
+    {
+      "id": "zip321-raw-equals-in-unknown-param",
+      "category": "malformed_zip321",
+      "uri": "zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=0.01&foo=amount=50",
+      "reasons": ["malformed_uri"], "expect": "reject"
     }
   ]
 }

@@ -7,10 +7,17 @@
 //! - the scheme must be exactly `zcash:` (lowercase);
 //! - only single-payment requests are accepted in this preview; any indexed
 //!   parameter (`amount.1`, `address.2`, ...) is refused;
+//! - parameter names must be lowercase ASCII letters, digits, `-` and `.`;
+//!   `Amount`, `ADDRESS` or `REQ-x` are refused rather than ignored, so a
+//!   downstream wallet that folds case cannot read a different request;
 //! - duplicate parameters are refused;
 //! - unknown `req-` parameters are refused (as ZIP-321 requires);
 //! - raw characters outside the ZIP-321 `qchar` set, and any percent-encoding
-//!   that decodes to invalid UTF-8, are refused;
+//!   that decodes to invalid UTF-8, are refused. This includes the values of
+//!   unknown optional parameters, which are decoded and checked even though
+//!   their content is then ignored;
+//! - a raw `?` or `=` inside a parameter value is refused (`qchar` excludes
+//!   both, and they are a classic source of parser differentials);
 //! - `memo` must be canonical unpadded base64url and decode to at most 512
 //!   bytes of UTF-8 text;
 //! - amounts use the same strict decimal grammar as [`Zatoshis::parse_zec`].
@@ -114,8 +121,11 @@ pub fn parse(uri: &str) -> Result<PaymentRequest, Zip321Error> {
         }
         if !name
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.')
         {
+            return Err(Zip321Error::MalformedParam(param.to_owned()));
+        }
+        if raw_value.bytes().any(|b| b == b'?' || b == b'=') {
             return Err(Zip321Error::MalformedParam(param.to_owned()));
         }
         if name.contains('.') {
@@ -149,8 +159,12 @@ pub fn parse(uri: &str) -> Result<PaymentRequest, Zip321Error> {
             other if other.starts_with("req-") => {
                 return Err(Zip321Error::UnknownRequired(other.to_owned()));
             }
-            // ZIP-321 says unknown optional parameters must be ignored.
-            _ => {}
+            // ZIP-321 says unknown optional parameters must be ignored. Their
+            // values are still decoded, so bad percent-encoding is refused
+            // everywhere and not only in the parameters we read.
+            _ => {
+                percent_decode(raw_value)?;
+            }
         }
     }
 
@@ -341,6 +355,7 @@ mod tests {
             "=1",
             "am%20ount=1",
             "amount=1&&label=x",
+            "Amount=1",
         ] {
             assert!(parse(&format!("zcash:{ADDR}?{q}")).is_err(), "accepted {q}");
         }
@@ -360,8 +375,13 @@ mod tests {
 
     #[test]
     fn rejects_bad_memo_encodings() {
-        // Padding, standard-alphabet characters, impossible length, dirty trailing bits.
-        for m in ["aGk=", "a+bc", "a", "aGl"] {
+        // Padding is refused before decoding: a raw `=` may not appear in a value.
+        assert!(matches!(
+            parse(&format!("zcash:{ADDR}?memo=aGk=")),
+            Err(Zip321Error::MalformedParam(_))
+        ));
+        // Standard-alphabet characters, impossible length, dirty trailing bits.
+        for m in ["a+bc", "a", "aGl"] {
             assert_eq!(
                 parse(&format!("zcash:{ADDR}?memo={m}")),
                 Err(Zip321Error::BadMemoEncoding),
@@ -385,6 +405,63 @@ mod tests {
             parse(&format!("zcash:{ADDR}?message=%ff")),
             Err(Zip321Error::BadPercentEncoding)
         );
+    }
+
+    #[test]
+    fn rejects_non_lowercase_parameter_names() {
+        for q in [
+            "amount=0.01&Amount=50",
+            "amount=0.01&AMOUNT=50",
+            &format!("amount=0.01&Address={ADDR}"),
+            "amount=0.01&REQ-foo=1",
+            "amount=0.01&Req-foo=1",
+            "amount=0.01&Memo=aGk",
+            "amount=0.01&Futurefeature=1",
+        ] {
+            assert!(
+                matches!(
+                    parse(&format!("zcash:{ADDR}?{q}")),
+                    Err(Zip321Error::MalformedParam(_))
+                ),
+                "accepted {q}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_bad_percent_encoding_in_unknown_optional_params() {
+        for q in ["foo=%zz", "foo=%ff", "foo=%4", "foo=%"] {
+            assert_eq!(
+                parse(&format!("zcash:{ADDR}?amount=1&{q}")),
+                Err(Zip321Error::BadPercentEncoding),
+                "accepted {q}"
+            );
+        }
+        // Well-formed unknown optional parameters are still ignored.
+        assert!(parse(&format!("zcash:{ADDR}?amount=1&foo=caf%C3%A9")).is_ok());
+    }
+
+    #[test]
+    fn rejects_raw_question_mark_or_equals_in_values() {
+        for q in [
+            "amount=1&message=a=b",
+            "amount=1&message=a?b",
+            "amount=1?amount=50",
+            "amount=1&label==x",
+            "amount=1&foo=x?y",
+            "amount=1&foo=x=y",
+        ] {
+            assert!(
+                matches!(
+                    parse(&format!("zcash:{ADDR}?{q}")),
+                    Err(Zip321Error::MalformedParam(_))
+                ),
+                "accepted {q}"
+            );
+        }
+        // Percent-encoded forms are fine and decode as expected.
+        let r = parse(&format!("zcash:{ADDR}?amount=1&message=a%3Db%3Fc")).unwrap();
+        assert_eq!(r.message.as_deref(), Some("a=b?c"));
     }
 
     #[test]

@@ -43,7 +43,25 @@ text that contains it.
 | Human-confirmation channel          | Yes      | Must not be reachable by the agent (local CLI first, M2). |
 | The LLM and agent runtime           | **No**   | Assumed fully prompt-injectable. |
 | Payment requests, ZIP-321 URIs, memos, merchant text | **No** | Written by whoever wants to be paid. |
-| System clock                        | Partly   | A clock that goes backwards is rejected. A clock jumped forward can only make caps expire early, which is fail-closed. |
+| System clock                        | Partly   | A clock that goes backwards is rejected. A clock jumped forward is **not** caught; see below. |
+
+**Clock assumptions.** ZecGuard takes `now` from the host and only checks that
+it never goes backwards. A forward jump is handled unevenly:
+
+- It is **fail-closed** for policy expiry. Once `now >= expires_at`, every
+  proposal and every hold confirmation is refused.
+- It is **fail-open** for everything measured in rolling windows. The hourly
+  and daily spend caps, the payment counts, the proposal velocity breaker and
+  the idempotency TTL all age out early. Jump the clock forward by a day and
+  the agent gets a fresh day of budget, and a fingerprint that should still
+  block a retry is forgotten. Pending holds expire early too, which is
+  harmless (they become unconfirmable).
+
+So the host must supply a trusted clock: the ZecGuard process should read a
+monotonic, NTP-disciplined system clock that the agent cannot set, and the
+host should alert on large step corrections. Rejecting single forward steps
+above a configured threshold is planned as an optional policy setting; it is
+not in this preview.
 
 ## 4. Threats and what stops them
 
@@ -116,9 +134,16 @@ The agent times out and retries. One invoice gets paid two or three times.
   proposals are rejected rather than evicting a live fingerprint.
 - **Defense:** velocity breaker. Every proposal, whatever its outcome, counts
   toward `max_proposals_per_hour`.
+- **Defense:** a hold can never outlive its fingerprint. Policy validation
+  refuses `hold.ttl_secs > idempotency.ttl_secs`, and the engine also rejects
+  any proposal whose fingerprint matches a pending hold (`already_held`), so a
+  held payment cannot be resubmitted without its suspicious context and
+  auto-approved, or held twice.
 - **Tests:** 3 `retry_storm` fixtures (up to 100 replays each, at most one
   approval allowed), `engine::retry_with_bumped_fee_is_still_a_duplicate`,
-  `engine::velocity_breaker_counts_rejected_proposals_too`.
+  `engine::velocity_breaker_counts_rejected_proposals_too`,
+  `engine::tests::resubmission_while_held_is_rejected_even_if_fingerprint_is_gone`,
+  `policy::tests::hold_ttl_longer_than_idempotency_ttl_is_refused`.
 
 ### T5. Cap bypass and arithmetic overflow
 
@@ -129,23 +154,37 @@ added, a `u64` value that wraps, a negative number or a float.
   refuses values above 21M ZEC. All sums use checked arithmetic. Clippy's
   `arithmetic_side_effects` lint is set to `deny` for the whole workspace.
 - **Defense:** caps apply to `amount + fee`.
-- **Defense:** held payments reserve budget, so a queue of holds cannot be
-  confirmed past a cap later.
+- **Defense:** held payments reserve budget while they wait, so a queue of
+  holds cannot crowd past a cap. Because a hold can outlive the hour window,
+  `Engine::confirm` re-checks the hourly and daily spend caps and payment
+  counts against the windows at confirmation time (leaving out the hold's own
+  reservation). If sending now would breach any of them, confirmation fails
+  closed with `HoldError::CapExceeded` and the hold stays pending. On success
+  the reservation is moved to the confirmation time, so the spend counts in
+  the windows where it actually happens.
 - **Defense:** typed JSON decoding with `deny_unknown_fields`, so
   `"skip_policy": true` and similar extra fields are refused.
 - **Tests:** 13 `cap_overflow` / `u64_overflow` fixtures (5 + 8), property tests
-  `checked_add_matches_u128` and `caps_hold_under_random_traffic`.
+  `checked_add_matches_u128` and `caps_hold_under_random_traffic`,
+  `engine::confirm_rechecks_rolling_caps_at_confirmation_time`,
+  `engine::confirm_rechecks_payment_counts`,
+  `engine::confirmed_hold_counts_against_the_confirmation_window`.
 
 ### T6. Malformed ZIP-321 requests
 
 Parser confusion: duplicate parameters, multi-payment requests that hide a
 second recipient, unknown `req-` parameters, bad percent-encoding, padded or
-binary memos.
+binary memos, and parser differentials, where ZecGuard and the wallet read
+the same URI differently (`amount=0.01&Amount=50` for a wallet that folds
+case, a raw `=` or `?` inside a value).
 
-- **Defense:** a strict parser that refuses anything ambiguous. See the
-  `zip321` module docs for the full list. Multi-payment URIs are refused in this
-  preview.
-- **Tests:** 14 `malformed_zip321` fixtures, `zip321::tests::*`, property test
+- **Defense:** a strict parser that refuses anything ambiguous. Parameter
+  names must be lowercase ASCII (`Amount`, `ADDRESS`, `REQ-x` are refused, not
+  ignored). Every parameter value is percent-decoded and checked, including
+  unknown optional ones whose content is then ignored. A raw `?` or `=` inside
+  a value is refused. See the `zip321` module docs for the full list.
+  Multi-payment URIs are refused in this preview.
+- **Tests:** 25 `malformed_zip321` fixtures, `zip321::tests::*`, property test
   `zip321_never_panics`.
 
 ### T7. Misconfigured policy
@@ -186,5 +225,11 @@ Someone edits the log to hide a payment, deletes a line, or reorders lines.
 - Users may trust an agent with more ZEC than they should. The docs recommend
   a separate small account and low defaults: 0.1 ZEC per payment and 0.5 ZEC
   per day, which is what `fixtures/policy.toml` uses.
+- The idempotency store records rejected proposals as well as approved ones,
+  so an injected agent that cycles invoice ids can fill it (at most
+  `max_proposals_per_hour` per hour) and block new payments until entries
+  expire. This fails closed (no payment goes out), but it is a denial of
+  service; keep `idempotency.max_entries` well above
+  `max_proposals_per_hour × idempotency.ttl_secs / 3600`.
 - Injection patterns are English-centric for now. Contributions of patterns in
   other languages are welcome, with fixtures.

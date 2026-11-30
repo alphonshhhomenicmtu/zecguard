@@ -164,8 +164,8 @@ match eval.verdict {
 
 ## Tests
 
-The suite has 91 tests: unit tests, behavior tests, property tests, CLI
-end-to-end tests and a doctest. `tests/adversarial.rs` replays all 56 cases in
+The suite has 102 tests: unit tests, behavior tests, property tests, CLI
+end-to-end tests and a doctest. `tests/adversarial.rs` replays all 67 cases in
 [`fixtures/adversarial.json`](fixtures/adversarial.json) (injected memos,
 substituted addresses, retry storms of up to 100 replays, cap overflow, `u64`
 overflow, malformed ZIP-321 and bad input). Each case has to end in `reject`
@@ -174,7 +174,7 @@ or `hold_for_human` **for its stated reason code**. If any case ends in
 
 | Fixture category      | Cases |
 |-----------------------|------:|
-| `malformed_zip321`    | 14    |
+| `malformed_zip321`    | 25    |
 | `injected_memo`       | 13    |
 | `substituted_address` | 11    |
 | `u64_overflow`        | 8     |
@@ -192,12 +192,12 @@ fmt OK
 $ cargo clippy --all-targets -- -D warnings
     Checking zecguard-policy v0.1.0-preview.1 (/path/to/zecguard/crates/zecguard-policy)
     Checking zecguard-cli v0.1.0-preview.1 (/path/to/zecguard/crates/zecguard-cli)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.69s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.91s
 
 $ cargo test
    Compiling zecguard-policy v0.1.0-preview.1 (/path/to/zecguard/crates/zecguard-policy)
    Compiling zecguard-cli v0.1.0-preview.1 (/path/to/zecguard/crates/zecguard-cli)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.86s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.12s
      Running unittests src/main.rs (target/debug/deps/zecguard-a75c774e2bd025ac)
 
 running 0 tests
@@ -212,60 +212,60 @@ test validate_refuses_expired_policy ... ok
 test validate_accepts_example_policy ... ok
 test evaluate_dry_run_then_verify_audit_log ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
 
      Running unittests src/lib.rs (target/debug/deps/zecguard_policy-e4ef56fa5073bac3)
 
-running 60 tests
+running 67 tests
 test amount::tests::checked_add_never_wraps ... ok
-test address::tests::truncation_is_rejected ... ok
-test address::tests::single_character_substitution_breaks_checksum ... ok
-test address::tests::rejects_lookalikes_case_and_whitespace ... ok
-test address::tests::rejects_wrong_checksum_variant ... ok
-test address::tests::rejects_wrong_payload_length_and_unknown_hrp ... ok
 test address::tests::rejects_transparent_and_tex ... ok
-test address::tests::accepts_zip321_example_address ... ok
-test address::tests::detects_address_like_tokens_in_text ... ok
-test amount::tests::displays_as_zec ... ok
-test address::tests::accepts_generated_addresses ... ok
 test amount::tests::parses_common_values ... ok
-test amount::tests::rejects_loose_grammar ... ok
+test amount::tests::displays_as_zec ... ok
 test amount::tests::rejects_values_above_supply ... ok
-test amount::tests::serde_rejects_out_of_range ... ok
+test amount::tests::rejects_loose_grammar ... ok
+test address::tests::rejects_lookalikes_case_and_whitespace ... ok
+test address::tests::detects_address_like_tokens_in_text ... ok
+test address::tests::single_character_substitution_breaks_checksum ... ok
+test address::tests::accepts_zip321_example_address ... ok
+test address::tests::rejects_wrong_payload_length_and_unknown_hrp ... ok
+test address::tests::truncation_is_rejected ... ok
+test address::tests::rejects_wrong_checksum_variant ... ok
+test address::tests::accepts_generated_addresses ... ok
 test audit::tests::empty_log_is_genesis ... ok
+test amount::tests::serde_rejects_out_of_range ... ok
 test audit::tests::append_refuses_backwards_clock ... ok
 test audit::tests::memo_is_never_logged_in_plaintext ... ok
-test audit::tests::deleted_and_reordered_lines_are_detected ... ok
-test audit::tests::edited_field_is_detected ... ok
 test audit::tests::unknown_fields_and_garbage_are_rejected ... ok
 test hex::tests::encodes ... ok
-test audit::tests::rehashed_forgery_breaks_the_next_link ... ok
-test idempotency::tests::duplicate_inside_ttl_and_fresh_after ... ok
-test audit::tests::truncation_is_caught_by_anchor ... ok
 test idempotency::tests::full_store_refuses_instead_of_evicting ... ok
-test idempotency::tests::key_changes_with_every_field ... ok
-test idempotency::tests::key_is_not_ambiguous_across_field_boundaries ... ok
-test ledger::tests::proposal_counter_expires_after_an_hour ... ok
+test idempotency::tests::duplicate_inside_ttl_and_fresh_after ... ok
+test audit::tests::deleted_and_reordered_lines_are_detected ... ok
 test idempotency::tests::record_never_overwrites_first_verdict ... ok
+test idempotency::tests::key_is_not_ambiguous_across_field_boundaries ... ok
+test idempotency::tests::key_changes_with_every_field ... ok
+test audit::tests::rehashed_forgery_breaks_the_next_link ... ok
+test audit::tests::edited_field_is_detected ... ok
+test ledger::tests::proposal_counter_expires_after_an_hour ... ok
+test audit::tests::truncation_is_caught_by_anchor ... ok
 test ledger::tests::release_frees_budget ... ok
+test ledger::tests::retime_moves_a_reservation_into_the_current_window ... ok
+test ledger::tests::totals_excluding_skips_one_reservation ... ok
 test ledger::tests::windows_roll_forward ... ok
 test audit::tests::valid_chain_verifies_with_anchor ... ok
-test policy::tests::caps_above_max_money_fail_to_parse ... ok
-test policy::tests::good_policy_loads_from_toml_and_json ... ok
 test policy::tests::spending_keys_in_policy_are_refused ... ok
-test policy::tests::expiry_is_enforced ... ok
+test policy::tests::caps_above_max_money_fail_to_parse ... ok
 test policy::tests::unknown_fields_are_refused ... ok
-test policy::tests::allowlist_problems_are_refused ... ok
-test policy::tests::inconsistent_caps_are_refused ... ok
-test policy::tests::wrong_version_is_refused ... ok
+test policy::tests::good_policy_loads_from_toml_and_json ... ok
 test text::tests::control_chars_are_rejected ... ok
-test text::tests::hidden_characters_are_rejected ... ok
+test engine::tests::resubmission_while_held_is_rejected_even_if_fingerprint_is_gone ... ok
+test policy::tests::hold_ttl_longer_than_idempotency_ttl_is_refused ... ok
 test text::tests::embedded_uri_is_found ... ok
-test policy::tests::zero_caps_are_refused ... ok
-test text::tests::injection_phrases_are_found_across_case_and_spacing ... ok
+test text::tests::hidden_characters_are_rejected ... ok
+test policy::tests::wrong_version_is_refused ... ok
 test text::tests::oversize_text_is_rejected ... ok
-test text::tests::plain_memo_is_clean ... ok
 test text::tests::spending_keys_are_rejected ... ok
+test text::tests::injection_phrases_are_found_across_case_and_spacing ... ok
+test text::tests::plain_memo_is_clean ... ok
 test zip321::tests::address_may_be_a_parameter ... ok
 test zip321::tests::missing_address_is_an_error ... ok
 test zip321::tests::parses_zip321_example ... ok
@@ -273,43 +273,54 @@ test zip321::tests::rejects_bad_amounts ... ok
 test zip321::tests::rejects_bad_memo_encodings ... ok
 test zip321::tests::rejects_bad_percent_encoding ... ok
 test zip321::tests::rejects_bad_scheme ... ok
+test zip321::tests::rejects_bad_percent_encoding_in_unknown_optional_params ... ok
+test policy::tests::expiry_is_enforced ... ok
 test zip321::tests::rejects_duplicates_and_multi_payment ... ok
 test zip321::tests::rejects_malformed_params ... ok
 test zip321::tests::rejects_raw_forbidden_characters ... ok
+test zip321::tests::rejects_non_lowercase_parameter_names ... ok
 test zip321::tests::rejects_unknown_required_but_ignores_optional ... ok
+test zip321::tests::rejects_raw_question_mark_or_equals_in_values ... ok
+test policy::tests::zero_caps_are_refused ... ok
+test policy::tests::inconsistent_caps_are_refused ... ok
+test policy::tests::allowlist_problems_are_refused ... ok
 
-test result: ok. 60 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests/adversarial.rs (target/debug/deps/adversarial-29ce3116a7806709)
 
 running 3 tests
-test fixture_file_covers_every_required_category ... ok
 test expected_verdicts_are_never_auto_approve ... ok
+test fixture_file_covers_every_required_category ... ok
 test no_adversarial_fixture_is_ever_auto_approved ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
      Running tests/engine.rs (target/debug/deps/engine-b42a588eadf33d0c)
 
-running 16 tests
+running 20 tests
 test clean_zip321_request_is_approved ... ok
-test clock_going_backwards_is_rejected ... ok
-test expired_policy_rejects_everything ... ok
-test denied_hold_releases_budget_but_blocks_resubmission ... ok
 test held_payments_expire_and_cannot_be_confirmed_late ... ok
-test hold_queue_full_becomes_reject ... ok
+test clock_going_backwards_is_rejected ... ok
+test confirm_rechecks_payment_counts ... ok
+test expired_policy_rejects_everything ... ok
+test confirm_rechecks_rolling_caps_at_confirmation_time ... ok
+test confirmed_hold_counts_against_the_confirmation_window ... ok
+test denied_hold_releases_budget_but_blocks_resubmission ... ok
 test holds_reserve_budget_so_a_queue_cannot_overshoot_caps ... ok
-test idempotency_window_expires_after_ttl ... ok
-test hourly_count_cap_trips ... ok
 test oversize_memo_is_rejected ... ok
+test policy_with_hold_outliving_fingerprint_is_refused ... ok
+test hourly_count_cap_trips ... ok
+test idempotency_window_expires_after_ttl ... ok
+test hold_queue_full_becomes_reject ... ok
 test payment_above_threshold_is_held_then_confirmed ... ok
+test retry_with_bumped_fee_is_still_a_duplicate ... ok
 test small_clean_payment_is_auto_approved ... ok
 test suspicious_text_holds_even_small_payments ... ok
-test retry_with_bumped_fee_is_still_a_duplicate ... ok
 test velocity_breaker_counts_rejected_proposals_too ... ok
 test daily_spend_cap_trips_across_hours ... ok
 
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests/properties.rs (target/debug/deps/properties-e68ebf1d6b59ba82)
 
@@ -322,14 +333,14 @@ test zip321_never_panics ... ok
 test audit_log_detects_any_byte_flip ... ok
 test caps_hold_under_random_traffic ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.97s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
 
    Doc-tests zecguard_policy
 
 running 1 test
 test crates/zecguard-policy/src/lib.rs - (line 17) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
 ```
 
 ## Roadmap

@@ -83,9 +83,28 @@ impl Ledger {
 
     /// Totals for the current windows.
     pub fn totals(&mut self, now: u64) -> Result<WindowTotals, AmountError> {
+        self.totals_inner(now, None)
+    }
+
+    /// Totals for the current windows, leaving out the reservation held under
+    /// `key`. Used to re-check a held payment against the caps at the moment
+    /// a human confirms it.
+    pub fn totals_excluding(
+        &mut self,
+        now: u64,
+        key: &IdempotencyKey,
+    ) -> Result<WindowTotals, AmountError> {
+        self.totals_inner(now, Some(key))
+    }
+
+    fn totals_inner(
+        &mut self,
+        now: u64,
+        skip: Option<&IdempotencyKey>,
+    ) -> Result<WindowTotals, AmountError> {
         self.purge(now);
         let mut t = WindowTotals::default();
-        for s in &self.spends {
+        for s in self.spends.iter().filter(|s| Some(&s.key) != skip) {
             t.day_zat = t.day_zat.checked_add(s.total)?;
             t.day_count = t.day_count.checked_add(1).ok_or(AmountError::Overflow)?;
             if in_window(s.at, now, HOUR) {
@@ -103,6 +122,17 @@ impl Ledger {
             total,
             key,
         });
+    }
+
+    /// Moves the reservation held under `key` to time `now`, replacing it
+    /// with `total`. A confirmed hold is spent when the human confirms it,
+    /// not when it was proposed, so its budget must count against the
+    /// windows that contain the confirmation. `now` is never earlier than any
+    /// existing entry (the engine refuses backwards clocks), so the queue
+    /// stays ordered by time.
+    pub fn retime(&mut self, key: &IdempotencyKey, now: u64, total: Zatoshis) {
+        self.release(key);
+        self.reserve(now, total, *key);
     }
 
     /// Releases a reservation (a hold that was denied or expired).
@@ -140,6 +170,27 @@ mod tests {
         l.reserve(0, z(10), k(1));
         l.release(&k(1));
         assert_eq!(l.totals(1).unwrap().day_zat, Zatoshis::ZERO);
+    }
+
+    #[test]
+    fn totals_excluding_skips_one_reservation() {
+        let mut l = Ledger::new();
+        l.reserve(0, z(10), k(1));
+        l.reserve(1, z(5), k(2));
+        let t = l.totals_excluding(2, &k(1)).unwrap();
+        assert_eq!((t.hour_zat, t.hour_count), (z(5), 1));
+    }
+
+    #[test]
+    fn retime_moves_a_reservation_into_the_current_window() {
+        let mut l = Ledger::new();
+        l.reserve(0, z(10), k(1));
+        // Aged out of the hour window...
+        assert_eq!(l.totals(HOUR).unwrap().hour_zat, Zatoshis::ZERO);
+        // ...but once re-timed to the confirmation it counts again.
+        l.retime(&k(1), HOUR, z(10));
+        let t = l.totals(HOUR).unwrap();
+        assert_eq!((t.hour_zat, t.hour_count, t.day_count), (z(10), 1, 1));
     }
 
     #[test]

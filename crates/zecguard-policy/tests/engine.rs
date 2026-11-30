@@ -296,3 +296,81 @@ fn clean_zip321_request_is_approved() {
     );
     assert_eq!(r.verdict, Verdict::AutoApprove, "{:?}", r.reasons);
 }
+
+/// Same as the fixture policy, but with holds that outlive the hour window.
+fn engine_with_long_holds() -> Engine {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/policy.toml");
+    let raw = std::fs::read_to_string(path).unwrap();
+    let raw = raw.replace("ttl_secs = 3_600", "ttl_secs = 10_800");
+    assert!(raw.contains("ttl_secs = 10_800"));
+    Engine::new(Policy::from_toml_str(&raw, NOW).unwrap())
+}
+
+#[test]
+fn confirm_rechecks_rolling_caps_at_confirmation_time() {
+    let mut e = engine_with_long_holds();
+    // Two 0.09 ZEC holds reserve 0.18 of the 0.2 ZEC hour.
+    let h1 = e.evaluate(&pay(9_000_000, "aged1"), NOW).hold_id.unwrap();
+    let h2 = e.evaluate(&pay(9_000_000, "aged2"), NOW).hold_id.unwrap();
+    // An hour later both reservations have left the hour window, so the
+    // agent fills it with auto-approved payments.
+    let later = NOW + HOUR;
+    for i in 0..4 {
+        let r = e.evaluate(&pay(4_000_000, &format!("fill{i}")), later + i);
+        assert_eq!(r.verdict, Verdict::AutoApprove);
+    }
+    // Confirming either hold now would put the hour at ~0.25 ZEC: refused,
+    // and the hold stays pending.
+    let err = e.confirm(&h1, later + 10).unwrap_err();
+    assert!(matches!(err, HoldError::CapExceeded(ref r) if r.contains(&Reason::HourlyCap)));
+    assert!(matches!(
+        e.confirm(&h2, later + 11),
+        Err(HoldError::CapExceeded(_))
+    ));
+    assert_eq!(e.pending().count(), 2);
+    // Once the fills have left the hour window there is room again.
+    assert!(e.confirm(&h1, later + HOUR - 1).is_err());
+    assert!(e.confirm(&h1, later + HOUR + 4).is_ok());
+}
+
+#[test]
+fn confirmed_hold_counts_against_the_confirmation_window() {
+    let mut e = engine_with_long_holds();
+    let id = e.evaluate(&pay(9_000_000, "c1"), NOW).hold_id.unwrap();
+    // Confirmed after its proposal-time reservation aged out of the hour.
+    let at = NOW + HOUR + 100;
+    e.confirm(&id, at).unwrap();
+    // The spend is re-timestamped to `at`, so the same hour has only 0.1099
+    // ZEC left: a 0.09 hold fits, a second does not.
+    assert_eq!(
+        e.evaluate(&pay(9_000_000, "c2"), at + 1).verdict,
+        Verdict::HoldForHuman
+    );
+    let r = e.evaluate(&pay(9_000_000, "c3"), at + 2);
+    assert_eq!(r.verdict, Verdict::Reject);
+    assert!(r.reasons.contains(&Reason::HourlyCap));
+}
+
+#[test]
+fn confirm_rechecks_payment_counts() {
+    let mut e = engine_with_long_holds();
+    let id = e.evaluate(&pay(6_000_000, "n0"), NOW).hold_id.unwrap();
+    let later = NOW + HOUR;
+    // Hourly payment count is 5; fill it with small approvals.
+    for i in 0..5 {
+        let r = e.evaluate(&pay(100_000, &format!("n{}", i + 1)), later + i);
+        assert_eq!(r.verdict, Verdict::AutoApprove);
+    }
+    assert!(matches!(
+        e.confirm(&id, later + 10),
+        Err(HoldError::CapExceeded(ref r)) if r.contains(&Reason::HourlyCount)
+    ));
+}
+
+#[test]
+fn policy_with_hold_outliving_fingerprint_is_refused() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/policy.toml");
+    let raw = std::fs::read_to_string(path).unwrap();
+    let raw = raw.replace("ttl_secs = 86_400", "ttl_secs = 600");
+    assert!(Policy::from_toml_str(&raw, NOW).is_err());
+}

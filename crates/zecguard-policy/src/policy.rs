@@ -277,6 +277,15 @@ impl Policy {
         if doc.hold.ttl_secs > MAX_POLICY_LIFETIME_SECS {
             return Err(PolicyError::OutOfRange("hold.ttl_secs"));
         }
+        // A hold must never outlive its idempotency fingerprint. Otherwise the
+        // agent could wait out the fingerprint while the hold is still
+        // pending, resubmit the same payment, and get it approved (or held a
+        // second time) while the first hold is still confirmable.
+        if doc.hold.ttl_secs > doc.idempotency.ttl_secs {
+            return Err(PolicyError::Inconsistent(
+                "hold.ttl_secs must not exceed idempotency.ttl_secs",
+            ));
+        }
 
         if doc.allow.is_empty() {
             return Err(PolicyError::EmptyAllowlist);
@@ -461,6 +470,23 @@ address = "{b}"
             with(|d| d.confirm.above_zat = z(10_000_000)),
             Err(PolicyError::Inconsistent(_))
         ));
+    }
+
+    #[test]
+    fn hold_ttl_longer_than_idempotency_ttl_is_refused() {
+        assert!(matches!(
+            with(|d| {
+                d.idempotency.ttl_secs = 600;
+                d.hold.ttl_secs = 3_600;
+            }),
+            Err(PolicyError::Inconsistent(_))
+        ));
+        // Equal TTLs are fine.
+        assert!(with(|d| {
+            d.idempotency.ttl_secs = 3_600;
+            d.hold.ttl_secs = 3_600;
+        })
+        .is_ok());
     }
 
     #[test]
