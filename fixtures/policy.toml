@@ -1,0 +1,41 @@
+# Example ZecGuard policy (testnet). Used by the test suite and the README.
+#
+# Every amount is in zatoshis (1 ZEC = 100_000_000 zat) and includes the fee.
+# These are the low defaults the docs recommend for a separate, small agent
+# account: 0.1 ZEC per payment, 0.5 ZEC per day.
+
+version = 1
+network = "test"
+expires_at = 1_820_000_000 # 2027-09-03 UTC. Policies expire; renew on purpose.
+
+[caps]
+per_payment_zat = 10_000_000   # 0.1 ZEC
+hourly_zat = 20_000_000        # 0.2 ZEC
+daily_zat = 50_000_000         # 0.5 ZEC
+max_payments_per_hour = 5
+max_payments_per_day = 20
+max_proposals_per_hour = 30    # velocity breaker: counts every proposal, any outcome
+max_fee_zat = 50_000           # ZIP-317 fee ceiling
+
+[confirm]
+above_zat = 5_000_000          # anything above 0.05 ZEC waits for a human
+
+[idempotency]
+ttl_secs = 86_400
+max_entries = 10_000
+
+[hold]
+ttl_secs = 3_600
+max_pending = 50
+
+[[allow]]
+label = "inference-api"
+address = "utest1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgzak0wt"
+
+[[allow]]
+label = "gpu-rental"
+address = "ztestsapling1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszy8qa3d"
+
+[[allow]]
+label = "zip321-example-merchant"
+address = "ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez"

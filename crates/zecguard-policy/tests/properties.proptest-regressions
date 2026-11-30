@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 043ee4237b3bdcdbd7aae3dd36ecfcbbb6fabfb56636910242ea2fefee79d509 # shrinks to steps = [(3268039, 0, 0, false), (4639543, 93, 0, false), (3770825, 47, 0, false), (8281594, 207, 0, false), (8281594, 358, 0, false), (0, 240, 0, false), (8281594, 319, 0, false), (0, 136, 0, false), (8281594, 266, 0, false), (0, 132, 0, false), (8281594, 257, 0, false), (0, 205, 0, false), (0, 197, 0, false), (0, 399, 0, false), (8281594, 32, 0, false), (0, 105, 0, false), (0, 185, 0, false), (0, 167, 0, false), (9589531, 255, 0, false), (0, 71, 0, false), (5425165, 48, 0, false), (3845847, 157, 0, false), (0, 183, 0, false), (1099458, 197, 0, false), (0, 291, 0, false), (1099458, 12, 0, false), (0, 351, 0, false), (0, 89, 0, false), (0, 9, 0, false), (1099458, 103, 0, false), (0, 85, 0, false), (0, 203, 0, false), (0, 309, 0, false), (1099458, 85, 0, false), (1099458, 329, 0, false), (1099458, 67, 0, false), (0, 34, 0, false), (1099458, 375, 0, false), (1099458, 254, 0, false), (1099458, 42, 0, false), (1099458, 65, 0, false), (9641496, 241, 0, false), (4576501, 119, 0, false), (5153054, 157, 0, false)]
